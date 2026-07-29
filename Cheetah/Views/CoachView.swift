@@ -9,6 +9,7 @@ struct CoachView: View {
     
     @State var showError = false
     @State var errorDescription = ""
+    @State var showInterviewProfile = false
     
     init(viewModel: AppViewModel) {
         self.viewModel = viewModel
@@ -61,6 +62,20 @@ struct CoachView: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
+        HStack {
+            Label(viewModel.interviewProfileController.status.message,
+                  systemImage: viewModel.interviewProfileController.status.isReady
+                    ? "person.crop.circle.badge.checkmark"
+                    : "person.crop.circle")
+                .font(.caption)
+                .foregroundColor(viewModel.interviewProfileController.status.isReady ? .green : .secondary)
+                .lineLimit(1)
+            Spacer()
+            Button("Interview Profile…") { showInterviewProfile = true }
+        }
+        .sheet(isPresented: $showInterviewProfile) {
+            InterviewProfileView(controller: viewModel.interviewProfileController)
+        }
         statusLine
         ZStack {
             HStack(spacing: 10) {

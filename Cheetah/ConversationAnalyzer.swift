@@ -51,11 +51,11 @@ extension PromptGenerator {
         if context.answerInCode {
             return nil
         } else if let answer = context[.previousAnswer] {
-            return answerQuestion(question, previousAnswer: answer)
+            return try answerQuestion(question, previousAnswer: answer)
         } else if let answer = context[.highlightedAnswer] {
-            return answerQuestion(question, highlightedAnswer: answer)
+            return try answerQuestion(question, highlightedAnswer: answer)
         } else {
-            return answerQuestion(question)
+            return try answerQuestion(question)
         }
     }
     

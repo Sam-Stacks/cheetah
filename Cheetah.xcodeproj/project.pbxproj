@@ -7,6 +7,8 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		AA0000010000000000000001 /* InterviewProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000001 /* InterviewProfile.swift */; };
+		AA0000030000000000000001 /* InterviewProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000040000000000000001 /* InterviewProfileView.swift */; };
 		376437AE29A75B2C00297AC6 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 376437AD29A75B2C00297AC6 /* Accelerate.framework */; };
 		376437B329A849B600297AC6 /* PromptGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 376437B229A849B600297AC6 /* PromptGenerator.swift */; };
 		376437B529A84BEE00297AC6 /* OpenAIExecutor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 376437B429A84BEE00297AC6 /* OpenAIExecutor.swift */; };
@@ -137,6 +139,8 @@
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		AA0000020000000000000001 /* InterviewProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterviewProfile.swift; sourceTree = "<group>"; };
+		AA0000040000000000000001 /* InterviewProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterviewProfileView.swift; sourceTree = "<group>"; };
 		376437AD29A75B2C00297AC6 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		376437B229A849B600297AC6 /* PromptGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptGenerator.swift; sourceTree = "<group>"; };
 		376437B429A84BEE00297AC6 /* OpenAIExecutor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenAIExecutor.swift; sourceTree = "<group>"; };
@@ -272,6 +276,7 @@
 				37B3A4F129CE12CE0029821F /* Views */,
 				37B4C27B29BE85AA00E83465 /* Info.plist */,
 				37AE7A7229A5A8B300C45FF6 /* CheetahApp.swift */,
+				AA0000020000000000000001 /* InterviewProfile.swift */,
 				376437B229A849B600297AC6 /* PromptGenerator.swift */,
 				376437B429A84BEE00297AC6 /* OpenAIExecutor.swift */,
 				376437B929A854F500297AC6 /* ConversationAnalyzer.swift */,
@@ -330,6 +335,7 @@
 				37B4C27C29C1202C00E83465 /* NSTextFieldWrapper.swift */,
 				379D7B0429C3B9E600B47942 /* RSDimensionHuggingTextField.swift */,
 				37B3A52229CE1BF40029821F /* AuthTokenView.swift */,
+				AA0000040000000000000001 /* InterviewProfileView.swift */,
 			);
 			path = Views;
 			sourceTree = "<group>";
@@ -585,6 +591,8 @@
 				37951C1029BCE23500C61AC5 /* CoachView.swift in Sources */,
 				37B3A51F29CE16330029821F /* Instruction.swift in Sources */,
 				379D7B0529C3B9E600B47942 /* RSDimensionHuggingTextField.swift in Sources */,
+				AA0000010000000000000001 /* InterviewProfile.swift in Sources */,
+				AA0000030000000000000001 /* InterviewProfileView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -13,6 +13,7 @@ enum AnswerRequest {
 
 let defaultWhisperModel = "ggml-medium.en"
 
+@MainActor
 class AppViewModel: ObservableObject {
     @AppStorage("authToken") var authToken: String?
     @AppStorage("useGPT4") var useGPT4: Bool?
@@ -35,6 +36,8 @@ class AppViewModel: ObservableObject {
     @Published var codeAnswer: String?
     
     @Published var buttonsAlwaysEnabled = false
+
+    let interviewProfileController = InterviewProfileController()
 }
 
 @main
@@ -78,6 +81,12 @@ struct CheetahApp: App {
             do {
                 for try await request in viewModel.$answerRequest.receive(on: RunLoop.main).values {
                     if let analyzer = viewModel.analyzer {
+                        switch request {
+                        case .answerQuestion, .refineAnswer:
+                            viewModel.interviewProfileController.reload()
+                        case .analyzeCode, .none:
+                            break
+                        }
                         switch request {
                         case .answerQuestion:
                             try await analyzer.answer()
