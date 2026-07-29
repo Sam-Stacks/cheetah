@@ -1,11 +1,16 @@
 #!/bin/bash
-# Removes the whisper.cpp sibling symlink created by setup.sh. The shared
-# canonical whisper.cpp checkout is left in place since other workspaces
-# may still be symlinked to it.
+# Removes the whisper.cpp sibling symlink created by setup.sh, but only once
+# no other workspace worktrees are left next to it -- workspaces for the
+# same project share this parent directory, so the symlink is shared too.
 set -euo pipefail
 
-WHISPER_LINK="$(dirname "$SUPERSET_WORKSPACE_PATH")/whisper.cpp"
+PARENT_DIR="$(dirname "$SUPERSET_WORKSPACE_PATH")"
+WHISPER_LINK="$PARENT_DIR/whisper.cpp"
+THIS_WORKSPACE="$(basename "$SUPERSET_WORKSPACE_PATH")"
 
 if [ -L "$WHISPER_LINK" ]; then
-  rm "$WHISPER_LINK"
+  OTHER_WORKSPACES=$(find "$PARENT_DIR" -mindepth 1 -maxdepth 1 -type d ! -name "$THIS_WORKSPACE" | wc -l | tr -d ' ')
+  if [ "$OTHER_WORKSPACES" -eq 0 ]; then
+    rm "$WHISPER_LINK"
+  fi
 fi
