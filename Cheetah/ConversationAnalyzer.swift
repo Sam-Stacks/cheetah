@@ -59,14 +59,6 @@ extension PromptGenerator {
         }
     }
     
-    func writeCode(context: AnalysisContext) -> ModelInput? {
-        if context.answerInCode, let question = context[.question] {
-            return writeCode(task: question)
-        } else {
-            return nil
-        }
-    }
-    
     func analyzeBrowserCode(context: AnalysisContext) -> ModelInput? {
         if let code = context[.browserCode], let logs = context[.browserLogs] {
             return analyzeBrowserCode(code, logs: logs, task: context[.question])
@@ -80,16 +72,6 @@ extension ContextKey {
     var `set`: (String, inout AnalysisContext) -> () {
         return { output, context in
             context[self] = output
-        }
-    }
-    
-    func extract(using regexArray: Regex<(Substring, answer: Substring)>...) -> (String, inout AnalysisContext) -> () {
-        return { output, context in
-            for regex in regexArray {
-                if let match = output.firstMatch(of: regex) {
-                    context[self] = String(match.answer)
-                }
-            }
         }
     }
 }
@@ -107,6 +89,43 @@ let extractQuestion: (String, inout AnalysisContext) -> () = { output, context i
 let finalAnswerRegex = /Final answer:\n(?<answer>[-•].+$)/.dotMatchesNewlines()
 let answerOnlyRegex = /(?<answer>[-•].+$)/.dotMatchesNewlines()
 
+private struct AnswerField: Decodable {
+    let answer: String
+}
+
+// The model is asked for a bullet-point "Final answer:", but it doesn't
+// always comply -- it may return raw JSON (e.g. `{"answer": "..."}`) or
+// plain prose with no bullets at all. Rather than silently dropping the
+// response when it doesn't match the expected shape, fall through JSON,
+// then the bullet-point formats, then finally accept any non-empty
+// plain-text response as-is so a real answer is never discarded.
+let extractAnswer: (String, inout AnalysisContext) -> () = { output, context in
+    let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
+
+    if let data = trimmed.data(using: .utf8),
+       let field = try? JSONDecoder().decode(AnswerField.self, from: data) {
+        let answer = field.answer.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !answer.isEmpty {
+            context[.answer] = answer
+            return
+        }
+    }
+
+    if let match = trimmed.firstMatch(of: finalAnswerRegex) {
+        context[.answer] = String(match.answer)
+        return
+    }
+
+    if let match = trimmed.firstMatch(of: answerOnlyRegex) {
+        context[.answer] = String(match.answer)
+        return
+    }
+
+    if !trimmed.isEmpty {
+        context[.answer] = trimmed
+    }
+}
+
 class ConversationAnalyzer {
     let stream: WhisperStream
     let generator: PromptGenerator
@@ -121,27 +140,22 @@ class ConversationAnalyzer {
     var context = [ContextKey: String]()
     
     func answer(refine: Bool = false, selection: Range<String.Index>? = nil) async throws {
-        guard String(stream.segments.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
+        let transcript = String(stream.segments.text).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !transcript.isEmpty else {
             throw AnalysisError.emptyTranscript
         }
 
-        let chain = PromptChain(
-            generator: generator.extractQuestion,
-            updateContext: extractQuestion,
-            maxTokens: 250,
-            children: [
-                Prompt(generator: generator.answerQuestion,
-                       updateContext: ContextKey.answer.extract(using: finalAnswerRegex, answerOnlyRegex),
-                       maxTokens: 500),
-                Prompt(generator: generator.writeCode,
-                       updateContext: ContextKey.codeAnswer.set,
-                       maxTokens: 1000),
-            ])
-        
+        // The transcript already *is* the question -- no need to make a
+        // separate model call just to have OpenAI echo it back in a
+        // specific "Extracted question:" format. That round-trip was a
+        // single point of failure: if the model's response didn't match
+        // the expected format exactly, .question was never set and the
+        // whole request failed.
         var newContext: AnalysisContext = [
-            .transcript: String(stream.segments.text)
+            .transcript: transcript,
+            .question: transcript,
         ]
-        
+
         if refine, let previousAnswer = context[.answer] {
             if let selection = selection {
                 let highlightedAnswer = previousAnswer[..<selection.lowerBound] + " [start highlighted text] " + previousAnswer[selection] + " [end highlighted text] " + previousAnswer[selection.upperBound...]
@@ -150,7 +164,11 @@ class ConversationAnalyzer {
                 newContext[.previousAnswer] = previousAnswer
             }
         }
-        
+
+        let chain = Prompt(generator: generator.answerQuestion,
+                            updateContext: extractAnswer,
+                            maxTokens: 500)
+
         context = try await executor.execute(chain: chain, context: newContext)
     }
     

@@ -139,6 +139,12 @@ extension OpenAISwift {
                 case .success(let success):
                     do {
                         let res = try JSONDecoder().decode(OpenAI<MessageResult>.self, from: success)
+                        if res.error == nil, res.choices?.first?.message.content == nil,
+                           let resp = String(data: success, encoding: .utf8) {
+                            // Neither a choice with content nor an error field -- log the raw
+                            // body (never request headers/the API key) so this doesn't fail silently.
+                            print("OpenAI chat response had neither content nor an error field:\n", resp)
+                        }
                         completionHandler(.success(res))
                     } catch {
                         if let resp = String(data: success, encoding: .utf8) {
@@ -186,9 +192,11 @@ extension OpenAISwift {
                 completionHandler(.failure(error))
             } else if let data = data {
                 completionHandler(.success(data))
+            } else {
+                completionHandler(.failure(URLError(.badServerResponse)))
             }
         }
-        
+
         task.resume()
     }
     

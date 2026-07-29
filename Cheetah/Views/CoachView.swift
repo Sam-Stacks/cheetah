@@ -113,11 +113,6 @@ struct CoachView: View {
                 ScrollView {
                     if answer != "" {
                         NSTextFieldWrapper(text: $answer, selectedRange: $answerSelection)
-                            .onChange(of: viewModel.answer) {
-                                if let newAnswer = $0 {
-                                    self.answer = newAnswer
-                                }
-                            }
                     }
                     if let solution = viewModel.codeAnswer {
                         HStack {
@@ -129,6 +124,14 @@ struct CoachView: View {
                             Spacer()
                         }
                     }
+                }
+                // Must live outside the `if answer != ""` above: that view (and this
+                // handler with it) only exists once `answer` is already non-empty,
+                // but this handler is the only thing that ever sets `answer` in the
+                // first place -- nesting it inside created a permanent deadlock where
+                // a real, non-empty viewModel.answer could never make it on screen.
+                .onChange(of: viewModel.answer) {
+                    self.answer = $0 ?? ""
                 }
                 .frame(maxHeight: 600)
             }
