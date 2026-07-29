@@ -21,8 +21,18 @@ extension AnalysisContext {
     }
 }
 
-enum AnalysisError: Error {
+enum AnalysisError: Error, LocalizedError {
     case missingRequiredContextKey(ContextKey)
+    case emptyTranscript
+
+    var errorDescription: String? {
+        switch self {
+        case .missingRequiredContextKey(let key):
+            return "The model response didn't include the expected \"\(key.rawValue)\" field. Try again, or rephrase what was said."
+        case .emptyTranscript:
+            return "No speech has been transcribed yet. Wait for a sentence to appear before pressing Answer."
+        }
+    }
 }
 
 extension PromptGenerator {
@@ -111,6 +121,10 @@ class ConversationAnalyzer {
     var context = [ContextKey: String]()
     
     func answer(refine: Bool = false, selection: Range<String.Index>? = nil) async throws {
+        guard String(stream.segments.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
+            throw AnalysisError.emptyTranscript
+        }
+
         let chain = PromptChain(
             generator: generator.extractQuestion,
             updateContext: extractQuestion,
@@ -141,6 +155,10 @@ class ConversationAnalyzer {
     }
     
     func analyzeCode(extensionState: BrowserExtensionState) async throws {
+        guard String(stream.segments.text).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else {
+            throw AnalysisError.emptyTranscript
+        }
+
         let newContext: AnalysisContext = [
             .transcript: String(stream.segments.text),
             .browserCode: extensionState.codeDescription,

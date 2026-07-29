@@ -19,6 +19,38 @@ struct CoachView: View {
         ProgressView().scaleEffect(0.5)
     }
     
+    var hasTranscript: Bool {
+        !(viewModel.transcript ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+
+    @ViewBuilder
+    var statusLine: some View {
+        HStack(spacing: 10) {
+            if let device = viewModel.selectedDevice {
+                Label(device.name, systemImage: "mic.fill")
+            } else {
+                Label("No microphone selected", systemImage: "mic.slash")
+            }
+
+            switch viewModel.streamState {
+            case .none:
+                EmptyView()
+            case .starting:
+                Label("Loading model\u{2026}", systemImage: "hourglass")
+            case .listening:
+                Label(viewModel.audioLevel > 0.01 ? "Listening" : "Listening (no audio detected)",
+                      systemImage: "waveform")
+                    .foregroundColor(viewModel.audioLevel > 0.01 ? .green : .orange)
+            case .failed(let message):
+                Label(message, systemImage: "exclamationmark.triangle.fill")
+                    .foregroundColor(.red)
+            }
+        }
+        .font(.caption)
+        .lineLimit(1)
+        .truncationMode(.tail)
+    }
+
     @ViewBuilder
     var body: some View {
         Picker("Audio input device", selection: $viewModel.selectedDevice) {
@@ -29,6 +61,7 @@ struct CoachView: View {
         }
         .labelsHidden()
         .pickerStyle(.menu)
+        statusLine
         ZStack {
             HStack(spacing: 10) {
                 Button(action: {
@@ -47,7 +80,7 @@ struct CoachView: View {
                     Text("Analyze")
                 })
             }
-            .disabled((viewModel.authToken == nil || viewModel.analyzer == nil) && !viewModel.buttonsAlwaysEnabled)
+            .disabled((viewModel.authToken == nil || viewModel.analyzer == nil || !hasTranscript) && !viewModel.buttonsAlwaysEnabled)
             HStack {
                 Spacer()
                 switch viewModel.answerRequest {

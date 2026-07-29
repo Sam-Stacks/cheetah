@@ -14,16 +14,44 @@ public extension OrderedSegments {
     }
 }
 
+public enum StreamState: Equatable {
+    case starting
+    case listening
+    case failed(String)
+}
+
+public enum StreamError: Error, LocalizedError {
+    case audioDeviceUnavailable(String)
+    case unknownLanguage
+    case modelLoadFailed(URL)
+    case transcriptionFailed
+
+    public var errorDescription: String? {
+        switch self {
+        case .audioDeviceUnavailable(let name):
+            return "Couldn't open microphone \"\(name)\". It may be in use by another app, or no longer connected."
+        case .unknownLanguage:
+            return "Unsupported transcription language configuration."
+        case .modelLoadFailed(let url):
+            return "Failed to load the Whisper model at \(url.path). The download may be incomplete or corrupt \u{2014} try restarting the app to re-download it."
+        case .transcriptionFailed:
+            return "Transcription stopped unexpectedly while processing audio."
+        }
+    }
+}
+
 public class WhisperStream: Thread {
     let waiter = DispatchGroup()
-    
+
     @Published public private(set) var segments = OrderedSegments()
     @Published public private(set) var alive = true
-    
+    @Published public private(set) var state = StreamState.starting
+    @Published public private(set) var level: Float = 0
+
     let model: URL
     let device: CaptureDevice?
     let window: TimeInterval
-    
+
     public init(model: URL, device: CaptureDevice? = nil, window: TimeInterval = 300) {
         self.model = model
         self.device = device
@@ -49,16 +77,21 @@ public class WhisperStream: Thread {
         model.path.withCString { modelCStr in
             var params = stream_default_params()
             params.model = modelCStr
-            
+
             if let device = device {
                 params.capture_id = device.id
             }
-            
-            let ctx = stream_init(params)
+
+            var initError = STREAM_OK
+            let ctx = stream_init(params, &initError)
             if ctx == nil {
+                state = .failed(mapError(initError).localizedDescription)
+                alive = false
                 return
             }
-            
+
+            state = .listening
+
             while !self.isCancelled {
                 let errno = stream_run(ctx, Unmanaged.passUnretained(self).toOpaque()) {
                     return Unmanaged<WhisperStream>.fromOpaque($3!).takeUnretainedValue().callback(
@@ -67,13 +100,30 @@ public class WhisperStream: Thread {
                         t1: $2
                     )
                 }
+                level = stream_last_level(ctx)
                 if errno != 0 {
+                    if !self.isCancelled {
+                        state = .failed(StreamError.transcriptionFailed.localizedDescription)
+                    }
                     break
                 }
             }
-            
+
             stream_free(ctx)
             alive = false
+        }
+    }
+
+    private func mapError(_ error: stream_error_t) -> StreamError {
+        switch error {
+        case STREAM_ERR_AUDIO_DEVICE:
+            return .audioDeviceUnavailable(device?.name ?? "default device")
+        case STREAM_ERR_UNKNOWN_LANGUAGE:
+            return .unknownLanguage
+        case STREAM_ERR_MODEL_LOAD:
+            return .modelLoadFailed(model)
+        default:
+            return .transcriptionFailed
         }
     }
     

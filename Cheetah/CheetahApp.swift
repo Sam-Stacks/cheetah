@@ -19,14 +19,17 @@ class AppViewModel: ObservableObject {
     
     @Published var devices = [CaptureDevice]()
     @Published var selectedDevice: CaptureDevice?
-    
+
     @Published var whisperModel = defaultWhisperModel
     @Published var downloadState = ModelDownloader.State.pending
-    
+
     @Published var analyzer: ConversationAnalyzer?
     @Published var answerRequest = AnswerRequest.none
     @Published var errorDescription: String?
-    
+
+    @Published var streamState: StreamState?
+    @Published var audioLevel: Float = 0
+
     @Published var transcript: String?
     @Published var answer: String?
     @Published var codeAnswer: String?
@@ -155,22 +158,34 @@ struct CheetahApp: App {
     
     func setCaptureDevice(_ device: CaptureDevice?) {
         stream?.cancel()
-        
+        viewModel.streamState = nil
+        viewModel.audioLevel = 0
+        viewModel.transcript = nil
+
         guard let device = device,
               let authToken = viewModel.authToken,
               let modelURL = download?.modelURL else {
             return
         }
-        
+
         let stream = WhisperStream(model: modelURL, device: device)
         stream.start()
         self.stream = stream
-        
+
         stream.$segments
             .receive(on: RunLoop.main)
             .map { String($0.text) }
             .assign(to: &viewModel.$transcript)
-        
+
+        stream.$state
+            .map { $0 as StreamState? }
+            .receive(on: RunLoop.main)
+            .assign(to: &viewModel.$streamState)
+
+        stream.$level
+            .receive(on: RunLoop.main)
+            .assign(to: &viewModel.$audioLevel)
+
         viewModel.analyzer = ConversationAnalyzer(
             stream: stream,
             generator: PromptGenerator(),

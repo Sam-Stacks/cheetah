@@ -31,6 +31,7 @@ struct stream_context {
     bool use_vad;
     int n_new_line;
     int n_iter = 0;
+    float last_level = 0.0f;
 };
 
 struct stream_params stream_default_params() {
@@ -57,8 +58,12 @@ struct stream_params stream_default_params() {
     };
 }
 
-stream_context *stream_init(stream_params params) {
+stream_context *stream_init(stream_params params, stream_error_t *out_error) {
     auto ctx = std::make_unique<stream_context>();
+
+    if (out_error) {
+        *out_error = STREAM_OK;
+    }
 
     params.keep_ms = std::min(params.keep_ms, params.step_ms);
     params.length_ms = std::max(params.length_ms, params.step_ms);
@@ -80,6 +85,9 @@ stream_context *stream_init(stream_params params) {
     ctx->audio = std::make_unique<audio_async>(params.length_ms);
     if (!ctx->audio->init(params.capture_id, WHISPER_SAMPLE_RATE)) {
         fprintf(stderr, "%s: audio.init() failed!\n", __func__);
+        if (out_error) {
+            *out_error = STREAM_ERR_AUDIO_DEVICE;
+        }
         return NULL;
     }
 
@@ -88,10 +96,17 @@ stream_context *stream_init(stream_params params) {
     // whisper init
     if (whisper_lang_id(params.language) == -1) {
         fprintf(stderr, "%s: unknown language '%s'\n", __func__, params.language);
+        if (out_error) {
+            *out_error = STREAM_ERR_UNKNOWN_LANGUAGE;
+        }
         return NULL;
     }
 
     if ((ctx->whisper = unique_whisper(whisper_init_from_file(params.model))) == NULL) {
+        fprintf(stderr, "%s: failed to load whisper model from '%s'\n", __func__, params.model);
+        if (out_error) {
+            *out_error = STREAM_ERR_MODEL_LOAD;
+        }
         return NULL;
     }
 
@@ -104,6 +119,10 @@ stream_context *stream_init(stream_params params) {
     ctx->params = params;
 
     return ctx.release();
+}
+
+float stream_last_level(stream_context *ctx) {
+    return ctx ? ctx->last_level : 0.0f;
 }
 
 void stream_free(stream_context *ctx) {
@@ -124,6 +143,14 @@ int stream_run(stream_context *ctx, void *callback_ctx, stream_callback_t callba
     if (!ctx->use_vad) {
         while (true) {
             ctx->audio->get(params.step_ms, ctx->pcmf32_new);
+
+            if (!ctx->pcmf32_new.empty()) {
+                float level = 0.0f;
+                for (float sample : ctx->pcmf32_new) {
+                    level = std::max(level, std::fabs(sample));
+                }
+                ctx->last_level = level;
+            }
 
             if ((int)ctx->pcmf32_new.size() > 2 * ctx->n_samples_step) {
                 fprintf(stderr, "\n\n%s: WARNING: cannot process audio fast enough, dropping audio ...\n\n", __func__);
@@ -162,7 +189,15 @@ int stream_run(stream_context *ctx, void *callback_ctx, stream_callback_t callba
         
         // process new audio
         ctx->audio->get(2000, ctx->pcmf32_new);
-        
+
+        if (!ctx->pcmf32_new.empty()) {
+            float level = 0.0f;
+            for (float sample : ctx->pcmf32_new) {
+                level = std::max(level, std::fabs(sample));
+            }
+            ctx->last_level = level;
+        }
+
         if (::vad_simple(ctx->pcmf32_new, WHISPER_SAMPLE_RATE, 1000, params.vad_thold, params.freq_thold, false)) {
             ctx->audio->get(params.length_ms, ctx->pcmf32);
         } else {
