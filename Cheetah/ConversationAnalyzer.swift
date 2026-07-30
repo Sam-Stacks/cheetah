@@ -86,13 +86,6 @@ let extractQuestion: (String, inout AnalysisContext) -> () = { output, context i
     }
 }
 
-let finalAnswerRegex = /Final answer:\n(?<answer>[-•].+$)/.dotMatchesNewlines()
-let answerOnlyRegex = /(?<answer>[-•].+$)/.dotMatchesNewlines()
-
-private struct AnswerField: Decodable {
-    let answer: String
-}
-
 // The model is asked for a bullet-point "Final answer:", but it doesn't
 // always comply -- it may return raw JSON (e.g. `{"answer": "..."}`) or
 // plain prose with no bullets at all. Rather than silently dropping the
@@ -100,30 +93,7 @@ private struct AnswerField: Decodable {
 // then the bullet-point formats, then finally accept any non-empty
 // plain-text response as-is so a real answer is never discarded.
 let extractAnswer: (String, inout AnalysisContext) -> () = { output, context in
-    let trimmed = output.trimmingCharacters(in: .whitespacesAndNewlines)
-
-    if let data = trimmed.data(using: .utf8),
-       let field = try? JSONDecoder().decode(AnswerField.self, from: data) {
-        let answer = field.answer.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !answer.isEmpty {
-            context[.answer] = answer
-            return
-        }
-    }
-
-    if let match = trimmed.firstMatch(of: finalAnswerRegex) {
-        context[.answer] = String(match.answer)
-        return
-    }
-
-    if let match = trimmed.firstMatch(of: answerOnlyRegex) {
-        context[.answer] = String(match.answer)
-        return
-    }
-
-    if !trimmed.isEmpty {
-        context[.answer] = trimmed
-    }
+    context[.answer] = AnswerParser.parse(output)
 }
 
 class ConversationAnalyzer {

@@ -37,7 +37,11 @@ class AppViewModel: ObservableObject {
     
     @Published var buttonsAlwaysEnabled = false
 
-    let interviewProfileController = InterviewProfileController()
+    let interviewProfileController: InterviewProfileController
+
+    init(interviewProfileController: InterviewProfileController? = nil) {
+        self.interviewProfileController = interviewProfileController ?? InterviewProfileController()
+    }
 }
 
 @main
@@ -130,7 +134,7 @@ struct CheetahApp: App {
                     setCaptureDevice($0)
                 }
         }
-        .windowResizability(.contentSize)
+        .defaultSize(width: 720, height: 600)
         .windowStyle(.hiddenTitleBar)
         .commands {
             CommandGroup(after: .appInfo) {

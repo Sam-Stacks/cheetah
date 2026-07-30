@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		AA0000010000000000000001 /* InterviewProfile.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000020000000000000001 /* InterviewProfile.swift */; };
+		AA0000050000000000000001 /* InterviewDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000060000000000000001 /* InterviewDiagnostics.swift */; };
+		AA0000070000000000000001 /* AnswerParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000080000000000000001 /* AnswerParser.swift */; };
 		AA0000030000000000000001 /* InterviewProfileView.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0000040000000000000001 /* InterviewProfileView.swift */; };
 		376437AE29A75B2C00297AC6 /* Accelerate.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 376437AD29A75B2C00297AC6 /* Accelerate.framework */; };
 		376437B329A849B600297AC6 /* PromptGenerator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 376437B229A849B600297AC6 /* PromptGenerator.swift */; };
@@ -140,6 +142,8 @@
 
 /* Begin PBXFileReference section */
 		AA0000020000000000000001 /* InterviewProfile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterviewProfile.swift; sourceTree = "<group>"; };
+		AA0000060000000000000001 /* InterviewDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterviewDiagnostics.swift; sourceTree = "<group>"; };
+		AA0000080000000000000001 /* AnswerParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerParser.swift; sourceTree = "<group>"; };
 		AA0000040000000000000001 /* InterviewProfileView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InterviewProfileView.swift; sourceTree = "<group>"; };
 		376437AD29A75B2C00297AC6 /* Accelerate.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Accelerate.framework; path = System/Library/Frameworks/Accelerate.framework; sourceTree = SDKROOT; };
 		376437B229A849B600297AC6 /* PromptGenerator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PromptGenerator.swift; sourceTree = "<group>"; };
@@ -277,6 +281,8 @@
 				37B4C27B29BE85AA00E83465 /* Info.plist */,
 				37AE7A7229A5A8B300C45FF6 /* CheetahApp.swift */,
 				AA0000020000000000000001 /* InterviewProfile.swift */,
+				AA0000060000000000000001 /* InterviewDiagnostics.swift */,
+				AA0000080000000000000001 /* AnswerParser.swift */,
 				376437B229A849B600297AC6 /* PromptGenerator.swift */,
 				376437B429A84BEE00297AC6 /* OpenAIExecutor.swift */,
 				376437B929A854F500297AC6 /* ConversationAnalyzer.swift */,
@@ -592,6 +598,8 @@
 				37B3A51F29CE16330029821F /* Instruction.swift in Sources */,
 				379D7B0529C3B9E600B47942 /* RSDimensionHuggingTextField.swift in Sources */,
 				AA0000010000000000000001 /* InterviewProfile.swift in Sources */,
+				AA0000050000000000000001 /* InterviewDiagnostics.swift in Sources */,
+				AA0000070000000000000001 /* AnswerParser.swift in Sources */,
 				AA0000030000000000000001 /* InterviewProfileView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -802,7 +810,7 @@
 				CODE_SIGN_ENTITLEMENTS = Cheetah/Cheetah.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_ASSET_PATHS = "\"Cheetah/Preview Content\"";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;
@@ -832,7 +840,7 @@
 				CODE_SIGN_ENTITLEMENTS = Cheetah/Cheetah.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 4;
+				CURRENT_PROJECT_VERSION = 7;
 				DEVELOPMENT_ASSET_PATHS = "\"Cheetah/Preview Content\"";
 				DEVELOPMENT_TEAM = "";
 				ENABLE_HARDENED_RUNTIME = NO;

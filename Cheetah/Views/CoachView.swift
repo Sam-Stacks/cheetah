@@ -1,156 +1,242 @@
-import SwiftUI
+import AppKit
 import LibWhisper
+import SwiftUI
 
 struct CoachView: View {
     @ObservedObject var viewModel: AppViewModel
-    
-    @State var answer: String
-    @State var answerSelection = NSRange()
-    
-    @State var showError = false
-    @State var errorDescription = ""
-    @State var showInterviewProfile = false
-    
+
+    @State private var answer: String
+    @State private var answerSelection = NSRange()
+    @State private var showError = false
+    @State private var errorDescription = ""
+    @State private var showInterviewProfile = false
+    @State private var transcriptExpanded = true
+    @State private var copiedAnswer = false
+
     init(viewModel: AppViewModel) {
         self.viewModel = viewModel
-        self.answer = viewModel.answer ?? ""
+        _answer = State(initialValue: viewModel.answer ?? "")
     }
-    
-    var spinner: some View {
-        ProgressView().scaleEffect(0.5)
-    }
-    
-    var hasTranscript: Bool {
+
+    private var hasTranscript: Bool {
         !(viewModel.transcript ?? "").trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
-    @ViewBuilder
-    var statusLine: some View {
-        HStack(spacing: 10) {
-            if let device = viewModel.selectedDevice {
-                Label(device.name, systemImage: "mic.fill")
-            } else {
-                Label("No microphone selected", systemImage: "mic.slash")
-            }
-
-            switch viewModel.streamState {
-            case .none:
-                EmptyView()
-            case .starting:
-                Label("Loading model\u{2026}", systemImage: "hourglass")
-            case .listening:
-                Label(viewModel.audioLevel > 0.01 ? "Listening" : "Listening (no audio detected)",
-                      systemImage: "waveform")
-                    .foregroundColor(viewModel.audioLevel > 0.01 ? .green : .orange)
-            case .failed(let message):
-                Label(message, systemImage: "exclamationmark.triangle.fill")
-                    .foregroundColor(.red)
-            }
-        }
-        .font(.caption)
-        .lineLimit(1)
-        .truncationMode(.tail)
+    private var isGenerating: Bool {
+        if case .none = viewModel.answerRequest { return false }
+        return true
     }
 
-    @ViewBuilder
     var body: some View {
-        Picker("Audio input device", selection: $viewModel.selectedDevice) {
-            Text("-").tag(nil as CaptureDevice?)
-            ForEach(viewModel.devices, id: \.self) {
-                Text($0.name).tag($0 as CaptureDevice?)
-            }
-        }
-        .labelsHidden()
-        .pickerStyle(.menu)
-        HStack {
-            Label(viewModel.interviewProfileController.status.message,
-                  systemImage: viewModel.interviewProfileController.status.isReady
-                    ? "person.crop.circle.badge.checkmark"
-                    : "person.crop.circle")
-                .font(.caption)
-                .foregroundColor(viewModel.interviewProfileController.status.isReady ? .green : .secondary)
-                .lineLimit(1)
-            Spacer()
-            Button("Interview Profile…") { showInterviewProfile = true }
+        VStack(spacing: 12) {
+            header
+            transcriptPanel
+            answerPanel
+            actionBar
         }
         .sheet(isPresented: $showInterviewProfile) {
             InterviewProfileView(controller: viewModel.interviewProfileController)
         }
-        statusLine
-        ZStack {
-            HStack(spacing: 10) {
-                Button(action: {
-                    viewModel.answerRequest = .answerQuestion
-                }, label: {
-                    Text("Answer")
-                })
-                Button(action: {
-                    viewModel.answerRequest = .refineAnswer(selection: Range(answerSelection, in: answer))
-                }, label: {
-                    Text("Refine")
-                })
-                Button(action: {
-                    viewModel.answerRequest = .analyzeCode
-                }, label: {
-                    Text("Analyze")
-                })
-            }
-            .disabled((viewModel.authToken == nil || viewModel.analyzer == nil || !hasTranscript) && !viewModel.buttonsAlwaysEnabled)
-            HStack {
-                Spacer()
-                switch viewModel.answerRequest {
-                case .none:
-                    spinner.hidden()
-                default:
-                    spinner
-                }
-            }
-        }
         .onReceive(viewModel.$errorDescription) {
             if let error = $0 {
-                self.showError = true
-                self.errorDescription = error
+                showError = true
+                errorDescription = error
             }
+        }
+        .onChange(of: viewModel.answer) {
+            answer = $0 ?? ""
         }
         .alert(errorDescription, isPresented: $showError) {
-            Button("OK", role: .cancel) {
-                self.showError = false
+            Button("OK", role: .cancel) { showError = false }
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 10) {
+            HStack {
+                Text("Interview Copilot")
+                    .font(.title2.bold())
+                Spacer()
+                Button("Interview Profile…") { showInterviewProfile = true }
+                    .accessibilityHint("Opens local interview profile settings")
+            }
+
+            HStack(spacing: 8) {
+                listeningBadge
+                StatusBadge(
+                    title: viewModel.interviewProfileController.status.isReady ? "Profile Ready" : "Profile Needs Attention",
+                    systemImage: viewModel.interviewProfileController.status.isReady
+                        ? "person.crop.circle.badge.checkmark"
+                        : "person.crop.circle.badge.exclamationmark",
+                    color: viewModel.interviewProfileController.status.isReady ? .green : .orange
+                )
+                StatusBadge(
+                    title: isGenerating ? "Generating" : "Ready",
+                    systemImage: isGenerating ? "sparkles" : "checkmark.circle",
+                    color: isGenerating ? .blue : .secondary,
+                    showsProgress: isGenerating
+                )
+                Spacer(minLength: 8)
+                Picker("Microphone", selection: $viewModel.selectedDevice) {
+                    Text("Select Microphone").tag(nil as CaptureDevice?)
+                    ForEach(viewModel.devices, id: \.self) {
+                        Text($0.name).tag($0 as CaptureDevice?)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
+                .frame(maxWidth: 190)
+                .accessibilityLabel("Audio input device")
             }
         }
-        HStack {
-            VStack(alignment: .leading, spacing: 20) {
-                if let transcript = viewModel.transcript {
-                    Text(transcript)
-                        .lineLimit(1)
-                        .truncationMode(.head)
-                        .font(.footnote.italic())
-                }
+        .padding(.horizontal, 4)
+    }
+
+    private var transcriptPanel: some View {
+        GroupBox {
+            DisclosureGroup(isExpanded: $transcriptExpanded) {
                 ScrollView {
-                    if answer != "" {
-                        NSTextFieldWrapper(text: $answer, selectedRange: $answerSelection)
+                    Text(viewModel.transcript ?? "Waiting for the interviewer…")
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.callout)
+                        .foregroundColor(hasTranscript ? .primary : .secondary)
+                        .textSelection(.enabled)
+                        .padding(.top, 6)
+                }
+                .frame(maxHeight: 92)
+            } label: {
+                Label("Live Transcript", systemImage: "waveform")
+                    .font(.headline)
+            }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    private var answerPanel: some View {
+        GroupBox {
+            VStack(spacing: 0) {
+                HStack {
+                    Label("Suggested Answer", systemImage: "text.bubble")
+                        .font(.headline)
+                    Spacer()
+                    Button(action: copyAnswer) {
+                        Label(copiedAnswer ? "Copied" : "Copy Answer",
+                              systemImage: copiedAnswer ? "checkmark" : "doc.on.doc")
                     }
-                    if let solution = viewModel.codeAnswer {
-                        HStack {
-                            Text(solution)
-                                .textSelection(.enabled)
-                                .font(.footnote)
-                                .monospaced()
-                                .lineSpacing(1.2)
-                            Spacer()
+                    .disabled(answer.isEmpty)
+                    .accessibilityHint("Copies the complete suggested answer to the clipboard")
+                }
+                .padding(.bottom, 8)
+
+                Divider()
+
+                if answer.isEmpty {
+                    VStack(spacing: 8) {
+                        Image(systemName: "text.bubble")
+                            .font(.largeTitle)
+                            .foregroundColor(.secondary)
+                        Text("No Suggested Answer Yet")
+                            .font(.headline)
+                        Text("Select a microphone and use Answer when a question appears in the transcript.")
+                            .font(.callout)
+                            .foregroundColor(.secondary)
+                            .multilineTextAlignment(.center)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                } else {
+                    VStack(spacing: 8) {
+                        NSTextFieldWrapper(text: $answer, selectedRange: $answerSelection)
+                            .accessibilityLabel("Suggested answer")
+
+                        if let solution = viewModel.codeAnswer, !solution.isEmpty {
+                            Divider()
+                            ScrollView {
+                                Text(solution)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .font(.footnote.monospaced())
+                                    .textSelection(.enabled)
+                            }
+                            .frame(maxHeight: 130)
+                            .accessibilityLabel("Analysis details")
                         }
                     }
                 }
-                // Must live outside the `if answer != ""` above: that view (and this
-                // handler with it) only exists once `answer` is already non-empty,
-                // but this handler is the only thing that ever sets `answer` in the
-                // first place -- nesting it inside created a permanent deadlock where
-                // a real, non-empty viewModel.answer could never make it on screen.
-                .onChange(of: viewModel.answer) {
-                    self.answer = $0 ?? ""
-                }
-                .frame(maxHeight: 600)
             }
-            Spacer()
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+
+    private var actionBar: some View {
+        HStack(spacing: 8) {
+            Button("Answer") { viewModel.answerRequest = .answerQuestion }
+                .keyboardShortcut(.return, modifiers: [.command])
+            Button("Refine") {
+                viewModel.answerRequest = .refineAnswer(selection: Range(answerSelection, in: answer))
+            }
+            Button("Analyze") { viewModel.answerRequest = .analyzeCode }
+
+            Spacer()
+
+            if isGenerating {
+                ProgressView().controlSize(.small)
+                Text("Generating response…")
+                    .font(.caption)
+                    .foregroundColor(.secondary)
+            }
+        }
+        .disabled((viewModel.authToken == nil || viewModel.analyzer == nil || !hasTranscript)
+                  && !viewModel.buttonsAlwaysEnabled)
+        .padding(.horizontal, 4)
+    }
+
+    @ViewBuilder
+    private var listeningBadge: some View {
+        switch viewModel.streamState {
+        case .none:
+            StatusBadge(title: "Not Listening", systemImage: "mic.slash", color: .secondary)
+        case .starting:
+            StatusBadge(title: "Model Loading", systemImage: "hourglass", color: .orange, showsProgress: true)
+        case .listening:
+            StatusBadge(
+                title: viewModel.audioLevel > 0.01 ? "Listening" : "Listening · Quiet",
+                systemImage: "waveform",
+                color: viewModel.audioLevel > 0.01 ? .green : .orange
+            )
+        case .failed:
+            StatusBadge(title: "Audio Error", systemImage: "exclamationmark.triangle.fill", color: .red)
+        }
+    }
+
+    private func copyAnswer() {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(answer, forType: .string)
+        copiedAnswer = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) {
+            copiedAnswer = false
+        }
+    }
+}
+
+private struct StatusBadge: View {
+    let title: String
+    let systemImage: String
+    let color: Color
+    var showsProgress = false
+
+    var body: some View {
+        HStack(spacing: 5) {
+            if showsProgress {
+                ProgressView().controlSize(.mini)
+            } else {
+                Image(systemName: systemImage)
+            }
+            Text(title)
+        }
+        .font(.caption.weight(.medium))
+        .foregroundColor(color)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 5)
+        .background(color.opacity(0.12), in: Capsule())
+        .accessibilityElement(children: .combine)
     }
 }
